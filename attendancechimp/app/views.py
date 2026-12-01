@@ -317,7 +317,9 @@ def createLecture(request):
     
     else:
         while True:
-            qr_id = str(random.randint(0, 99999999)).zfill(8)
+            qr_id = "".join(
+                random.choices(string.ascii_letters + string.digits, k=16)
+            )
             if not Lecture.objects.filter(qr_id=qr_id).exists():
                 break
 
@@ -394,12 +396,10 @@ def createQRCodeUpload(request):
     upload.uploaded_at = datetime.now(CDT)
     upload.save()
 
-    if text is None:
-        return JsonResponse({"error": "No readable QR code."}, status=400)
-    elif lecture is None:
-        return JsonResponse({"error": "No matching lecture exists."}, status=400)
-    else:
-        JsonResponse({"status": "ok"}, status=200)
+    if text is None or lecture is None:
+        return JsonResponse({"error": "Invalid QR code"}, status=400)
+
+    return JsonResponse({"status": "ok"}, status=200)
 
 
 def dumpUploads(request):
