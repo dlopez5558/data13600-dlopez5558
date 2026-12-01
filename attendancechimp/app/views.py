@@ -311,10 +311,15 @@ def createLecture(request):
             "A lecture with this name already exists in this course."
         )
 
-    while True:
-        qr_id = str(random.randint(0, 99999999)).zfill(8)
-        if not Lecture.objects.filter(qr_id=qr_id).exists():
-            break
+
+    if "qrdata" in request.POST:
+        qr_id = request.POST["qrdata"]
+    
+    else:
+        while True:
+            qr_id = str(random.randint(0, 99999999)).zfill(8)
+            if not Lecture.objects.filter(qr_id=qr_id).exists():
+                break
 
     lecture = Lecture.objects.create(
         lecture_name=lecture_name,
@@ -340,13 +345,15 @@ def createLecture(request):
         status=200,
     )
 
-    
+
+from .models import decodeQR
+  
 @csrf_exempt
 def createQRCodeUpload(request):
     '''
-    When a student scans the qr code, look for the right student-id, qr row that should already
-    be in QR Code upload, and change attended from false to true.
-    '''
+    When a student scans the qr code, decode it and link it to the matching
+    lecture
+    ''' 
     if request.method != "POST":
         return HttpResponseBadRequest("Only POST requests are allowed.")
 
@@ -359,21 +366,16 @@ def createQRCodeUpload(request):
         return HttpResponse("Student login required.", status=401)
 
     image = request.FILES.get("imageUpload")
-    qr_id = request.POST.get("qr-id", "").strip()
 
     if not image:
         return HttpResponseBadRequest("Upload an image.")
 
-    lecture = None
+    text = decodeQR(image)
+    lecture = Lecture.objects.filter(qr_id=text).first()
+
     upload = None
 
-    if qr_id:
-        try:
-            lecture = Lecture.objects.get(qr_id=qr_id)
-        except Lecture.DoesNotExist:
-            return HttpResponseBadRequest("Lecture does not exist.")
-
-        # Reuse an existing placeholder for the first submission.
+    if lecture is not None:
         upload = QRCodeUpload.objects.filter(
             student_id=student,
             qr_id=lecture,
@@ -387,13 +389,17 @@ def createQRCodeUpload(request):
             qr_id=lecture,
         )
 
-
     upload.image = image
-    upload.attended = True
+    upload.attended = lecture is not None
     upload.uploaded_at = datetime.now(CDT)
     upload.save()
 
-    return HttpResponse("QR code uploaded.", status=200)
+    if text is None:
+        return JsonResponse({"error": "No readable QR code."}, status=400)
+    elif lecture is None:
+        return JsonResponse({"error": "No matching lecture exists."}, status=400)
+    else:
+        JsonResponse({"status": "ok"}, status=200)
 
 
 def dumpUploads(request):

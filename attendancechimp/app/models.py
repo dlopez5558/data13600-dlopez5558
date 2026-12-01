@@ -241,6 +241,23 @@ def getUploadsForCourse(course):
 
     return valid_uploads
 
+
+from PIL import Image
+import pyzbar.pyzbar
+
+def decodeQR(image):
+    '''
+    Decodes a QR code to its string
+    '''
+    try:
+        QR_codes = pyzbar.pyzbar.decode(Image.open(image))
+    except OSError:
+        return None
+
+    if len(QR_codes) != 0:
+        return QR_codes[0].data.decode("utf-8")
+    else:
+        return None
     
 
             
